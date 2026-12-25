@@ -1,16 +1,10 @@
-# PetStuff - Fullstack E-Commerce Platform 🐾
+# PetStuff
 
-**PetStuff** is a modern, full-stack e-commerce application designed for pet owners. It features a seamless shopping experience, secure authentication, and a powerful admin dashboard for store management. Built with the **MERN Stack** (MongoDB, Express, React, Node.js), this project demonstrates scalable architecture and user-centric design.
+PetStuff is a marketplace for pet supplies built with React, Express, Node.js and MongoDB. Shoppers can filter products by pet, category and price. Sellers can manage orders, track monthly sales and see when stock runs low.
 
----
+[Storefront](https://petstuff-a-pet-stuff-fullstack-ecom.vercel.app/) · [Video walkthrough](https://youtu.be/V12FLbvmKPc) · [Dashboard screenshots](https://mohdsayam.github.io/#petstuff) · [Project report](petstuff.pdf) · [Google Drive](https://drive.google.com/file/d/1sQ8JMZ0p7BRa-r3xGKrIGMSRWjc05ksY/view?usp=sharing)
 
-##  Live Demo
-
--  [Visit Deployed App](https://petstuff-a-pet-stuff-fullstack-ecom.vercel.app)
--  [Project Details Document](https://drive.google.com/file/d/1sQ8JMZ0p7BRa-r3xGKrIGMSRWjc05ksY/view?usp=sharing)
--  [Live Demo Video](https://youtu.be/V12FLbvmKPc)
-
----
+The demo does not process real payments.
 
 ##  Key Features
 
@@ -91,11 +85,11 @@ To run this project, you need to configure the following environment variables.
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/MohdSayam/petstuff---a-pet-stuff-fullstack-ecommerce--.git
+   git clone https://github.com/MohdSayam/petstuff.git
    cd petstuff
    ```
 
-2. **Setup Backend**
+2. **Start the backend**
    ```bash
    cd backend
    npm install
@@ -103,7 +97,7 @@ To run this project, you need to configure the following environment variables.
    npm start
    ```
 
-3. **Setup Frontend**
+3. **Start the frontend** in a second terminal from the repository root.
    ```bash
    cd frontend
    npm install
@@ -135,12 +129,8 @@ This project is deployed using the "Chicken and Egg" strategy to handle circular
 
 ---
 
-## 👨 Author 💻
+## Author
 
-**Mohd Sayam**  
+**Mohd Sayam**
 - [GitHub Profile](https://github.com/MohdSayam)
-- [LinkedIn](www.linkedin.com/in/mohd-sayam-b29106322)
-
----
-
-> *"Built with ❤️ and code."*
+- [LinkedIn](https://www.linkedin.com/in/mohd-sayam-b29106322/)
