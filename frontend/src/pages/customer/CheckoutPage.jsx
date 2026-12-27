@@ -1,10 +1,10 @@
-import React, { useState, useContext, useEffect } from 'react'
+import { useState, useContext, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CartContext } from '../../context/CartContext'
 import { AuthContext } from '../../context/AuthContext'
 import API from '../../api/axios'
 import toast from 'react-hot-toast'
-import { Truck, CreditCard, CheckCircle, Loader2, Lock, ShieldCheck } from 'lucide-react'
+import { CheckCircle, Loader2 } from 'lucide-react'
 
 function CheckoutPage() {
     const { selectedItems, selectedTotalPrice, clearSelectedItems } = useContext(CartContext);
@@ -13,7 +13,6 @@ function CheckoutPage() {
 
     const [loading, setLoading] = useState(false)
     const [orderPlaced, setOrderPlaced] = useState(false)
-    const [paymentMethod, setPaymentMethod] = useState('card') // 'card' or 'cod'
     const [shippingInfo, setShippingInfo] = useState({
         address: '',
         city: '',
@@ -21,56 +20,12 @@ function CheckoutPage() {
         country: ''
     })
 
-    // Fake card details (for demo)
-    const [cardInfo, setCardInfo] = useState({
-        cardNumber: '',
-        cardName: '',
-        expiry: '',
-        cvv: ''
-    })
-
     // Price calculations (₹40 shipping for < ₹500, FREE for ≥ ₹500)
-    const shippingPrice = selectedTotalPrice >= 500 ? 0 : 40;
+    const shippingPrice = Math.round(selectedTotalPrice * 100) >= 50000 ? 0 : 40;
     const finalTotal = selectedTotalPrice + shippingPrice;
 
     const handleChange = (e) => {
         setShippingInfo({ ...shippingInfo, [e.target.name]: e.target.value })
-    }
-
-    // Format card number with spaces
-    const formatCardNumber = (value) => {
-        const v = value.replace(/\s+/g, '').replace(/[^0-9]/gi, '')
-        const matches = v.match(/\d{4,16}/g)
-        const match = matches && matches[0] || ''
-        const parts = []
-        for (let i = 0, len = match.length; i < len; i += 4) {
-            parts.push(match.substring(i, i + 4))
-        }
-        return parts.length ? parts.join(' ') : value
-    }
-
-    // Format expiry date
-    const formatExpiry = (value) => {
-        const v = value.replace(/\s+/g, '').replace(/[^0-9]/gi, '')
-        if (v.length >= 2) {
-            return v.substring(0, 2) + '/' + v.substring(2, 4)
-        }
-        return v
-    }
-
-    const handleCardChange = (e) => {
-        const { name, value } = e.target
-        let formattedValue = value
-
-        if (name === 'cardNumber') {
-            formattedValue = formatCardNumber(value)
-        } else if (name === 'expiry') {
-            formattedValue = formatExpiry(value.replace('/', ''))
-        } else if (name === 'cvv') {
-            formattedValue = value.replace(/[^0-9]/gi, '').substring(0, 3)
-        }
-
-        setCardInfo({ ...cardInfo, [name]: formattedValue })
     }
 
     useEffect(() => {
@@ -82,24 +37,10 @@ function CheckoutPage() {
     const submitOrder = async (e) => {
         e.preventDefault()
 
-        // If card payment, simulate processing
-        if (paymentMethod === 'card') {
-            if (!cardInfo.cardNumber || !cardInfo.cardName || !cardInfo.expiry || !cardInfo.cvv) {
-                toast.error('Please fill in all card details')
-                return
-            }
-        }
-
+        if (loading) return
         setLoading(true)
 
-        // Simulate payment processing delay for card
-        if (paymentMethod === 'card') {
-            await new Promise(resolve => setTimeout(resolve, 2000))
-        }
-
         const orderItems = selectedItems.map(item => ({
-            name: item.productName,
-            price: item.salePrice,
             quantity: item.quantity,
             product: item._id
         }));
@@ -107,8 +48,6 @@ function CheckoutPage() {
         const orderData = {
             shippingInfo,
             orderItems,
-            itemsPrice: selectedTotalPrice,
-            shippingPrice,
             totalPrice: finalTotal
         };
 
@@ -117,11 +56,7 @@ function CheckoutPage() {
 
             if (res.data.success) {
                 setOrderPlaced(true)
-                if (paymentMethod === 'card') {
-                    toast.success("Payment successful! Order placed 🎉")
-                } else {
-                    toast.success("Order placed successfully!")
-                }
+                toast.success(res.data.orders?.length > 1 ? "Demo orders placed by store" : "Demo order placed")
                 clearSelectedItems()
                 navigate('/customer/orders')
             }
@@ -142,7 +77,7 @@ function CheckoutPage() {
     return (
         <div className='max-w-7xl mx-auto px-4 py-10 md:py-16'>
             <h1 className="text-3xl font-black uppercase tracking-tighter italic text-slate-900 mb-8">
-                Secure Checkout
+                Demo Checkout
             </h1>
 
             <div className='flex flex-col lg:flex-row gap-12'>
@@ -230,140 +165,13 @@ function CheckoutPage() {
                             </div>
                         </div>
 
-                        {/* Step 3: Payment */}
-                        <div className="bg-white p-6 rounded-4xl border border-slate-100 shadow-sm">
-                            <div className="flex items-center gap-3 mb-6">
-                                <div className="w-10 h-10 bg-slate-900 text-white rounded-full flex items-center justify-center font-bold">3</div>
-                                <h3 className="text-lg font-bold text-slate-900 uppercase tracking-wide">Payment Method</h3>
-                            </div>
-
-                            {/* Payment Method Toggle */}
-                            <div className="grid grid-cols-2 gap-4 mb-6">
-                                <button
-                                    type="button"
-                                    onClick={() => setPaymentMethod('card')}
-                                    className={`p-4 rounded-2xl border-2 flex items-center justify-center gap-2 font-bold transition-all ${paymentMethod === 'card'
-                                        ? 'border-brand-primary bg-orange-50 text-brand-primary'
-                                        : 'border-slate-100 text-slate-400 hover:border-slate-200'
-                                        }`}
-                                >
-                                    <CreditCard size={20} />
-                                    Credit Card
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setPaymentMethod('cod')}
-                                    className={`p-4 rounded-2xl border-2 flex items-center justify-center gap-2 font-bold transition-all ${paymentMethod === 'cod'
-                                        ? 'border-brand-primary bg-orange-50 text-brand-primary'
-                                        : 'border-slate-100 text-slate-400 hover:border-slate-200'
-                                        }`}
-                                >
-                                    <Truck size={20} />
-                                    Cash on Delivery
-                                </button>
-                            </div>
-
-                            {/* Card Form */}
-                            {paymentMethod === 'card' && (
-                                <div className="space-y-4 animate-in fade-in slide-in-from-top-4 duration-300">
-                                    {/* Card Preview */}
-                                    <div className="bg-gradient-to-br from-slate-800 to-slate-900 p-6 rounded-2xl text-white relative overflow-hidden">
-                                        <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-1/2 translate-x-1/2" />
-                                        <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/5 rounded-full translate-y-1/2 -translate-x-1/2" />
-
-                                        <div className="flex justify-between items-start mb-8 relative z-10">
-                                            <div className="w-12 h-8 bg-gradient-to-r from-yellow-400 to-yellow-500 rounded" />
-                                            <div className="text-xs font-bold text-slate-400 uppercase">Credit Card</div>
-                                        </div>
-
-                                        <div className="font-mono text-xl tracking-widest mb-6 relative z-10">
-                                            {cardInfo.cardNumber || '•••• •••• •••• ••••'}
-                                        </div>
-
-                                        <div className="flex justify-between relative z-10">
-                                            <div>
-                                                <div className="text-[10px] text-slate-400 uppercase mb-1">Card Holder</div>
-                                                <div className="font-bold text-sm uppercase">{cardInfo.cardName || 'YOUR NAME'}</div>
-                                            </div>
-                                            <div>
-                                                <div className="text-[10px] text-slate-400 uppercase mb-1">Expires</div>
-                                                <div className="font-bold text-sm">{cardInfo.expiry || 'MM/YY'}</div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    {/* Card Inputs */}
-                                    <div>
-                                        <label className="block text-xs font-bold text-slate-400 uppercase mb-2 pl-2">Card Number</label>
-                                        <input
-                                            type="text"
-                                            name="cardNumber"
-                                            value={cardInfo.cardNumber}
-                                            onChange={handleCardChange}
-                                            placeholder="1234 5678 9012 3456"
-                                            maxLength="19"
-                                            className="w-full bg-slate-50 border-2 border-transparent focus:border-brand-primary/20 rounded-2xl p-4 font-mono font-bold outline-none transition-all tracking-widest"
-                                        />
-                                    </div>
-
-                                    <div>
-                                        <label className="block text-xs font-bold text-slate-400 uppercase mb-2 pl-2">Cardholder Name</label>
-                                        <input
-                                            type="text"
-                                            name="cardName"
-                                            value={cardInfo.cardName}
-                                            onChange={handleCardChange}
-                                            placeholder="John Doe"
-                                            className="w-full bg-slate-50 border-2 border-transparent focus:border-brand-primary/20 rounded-2xl p-4 font-bold outline-none transition-all uppercase"
-                                        />
-                                    </div>
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <label className="block text-xs font-bold text-slate-400 uppercase mb-2 pl-2">Expiry Date</label>
-                                            <input
-                                                type="text"
-                                                name="expiry"
-                                                value={cardInfo.expiry}
-                                                onChange={handleCardChange}
-                                                placeholder="MM/YY"
-                                                maxLength="5"
-                                                className="w-full bg-slate-50 border-2 border-transparent focus:border-brand-primary/20 rounded-2xl p-4 font-mono font-bold outline-none transition-all"
-                                            />
-                                        </div>
-                                        <div>
-                                            <label className="block text-xs font-bold text-slate-400 uppercase mb-2 pl-2">CVV</label>
-                                            <input
-                                                type="password"
-                                                name="cvv"
-                                                value={cardInfo.cvv}
-                                                onChange={handleCardChange}
-                                                placeholder="•••"
-                                                maxLength="3"
-                                                className="w-full bg-slate-50 border-2 border-transparent focus:border-brand-primary/20 rounded-2xl p-4 font-mono font-bold outline-none transition-all text-center tracking-widest"
-                                            />
-                                        </div>
-                                    </div>
-
-                                    {/* Security Notice */}
-                                    <div className="bg-green-50 p-4 rounded-2xl flex items-center gap-3">
-                                        <ShieldCheck className="text-green-600" size={20} />
-                                        <p className="text-xs text-green-700 font-medium">
-                                            <span className="font-bold">Demo Mode:</span> No real payment will be processed. This is for portfolio demonstration only.
-                                        </p>
-                                    </div>
-                                </div>
-                            )}
-
-                            {/* COD Info */}
-                            {paymentMethod === 'cod' && (
-                                <div className="bg-slate-50 p-4 rounded-2xl animate-in fade-in slide-in-from-top-4 duration-300">
-                                    <p className="text-sm text-slate-600 font-medium">
-                                        Pay with cash when your order is delivered. Standard shipping charges apply (FREE on orders above ₹500).
-                                    </p>
-                                </div>
-                            )}
-                        </div>
+                        <section className="bg-white p-6 rounded-4xl border border-slate-100">
+                            <h3 className="font-bold text-slate-900">Demo order</h3>
+                            <p className="mt-2 text-sm text-slate-600">
+                                Use a sample address. No payment or delivery takes place.
+                                Each store receives a separate order. Shipping is calculated once for the cart.
+                            </p>
+                        </section>
                     </form>
                 </div>
 
@@ -376,7 +184,7 @@ function CheckoutPage() {
                             {selectedItems.map((item) => (
                                 <div key={item._id} className="flex justify-between items-center text-sm">
                                     <span className="text-slate-400 font-bold">{item.quantity}x {item.productName}</span>
-                                    <span className="font-bold">₹{(item.salePrice * item.quantity).toFixed(0)}</span>
+                                    <span className="font-bold">₹{(item.salePrice * item.quantity).toFixed(2)}</span>
                                 </div>
                             ))}
                         </div>
@@ -386,7 +194,7 @@ function CheckoutPage() {
                         <div className="space-y-3 mb-8">
                             <div className="flex justify-between text-sm font-bold text-slate-400">
                                 <span>Subtotal ({selectedItems.length} items)</span>
-                                <span>₹{selectedTotalPrice.toFixed(0)}</span>
+                                <span>₹{selectedTotalPrice.toFixed(2)}</span>
                             </div>
                             <div className="flex justify-between text-sm font-bold text-slate-400">
                                 <span>Shipping</span>
@@ -398,7 +206,7 @@ function CheckoutPage() {
                             </div>
                             <div className="flex justify-between text-lg font-black text-white mt-4">
                                 <span>Total</span>
-                                <span>₹{finalTotal.toFixed(0)}</span>
+                                <span>₹{finalTotal.toFixed(2)}</span>
                             </div>
                         </div>
 
@@ -408,32 +216,9 @@ function CheckoutPage() {
                             disabled={loading}
                             className="w-full py-4 bg-brand-primary text-white font-bold rounded-2xl flex items-center justify-center gap-2 hover:bg-orange-600 transition-all disabled:opacity-70 disabled:cursor-not-allowed"
                         >
-                            {loading ? (
-                                <>
-                                    <Loader2 className="animate-spin" size={20} />
-                                    {paymentMethod === 'card' ? 'Processing Payment...' : 'Placing Order...'}
-                                </>
-                            ) : (
-                                <>
-                                    {paymentMethod === 'card' ? (
-                                        <>
-                                            <Lock size={18} />
-                                            Pay ₹{finalTotal.toFixed(0)}
-                                        </>
-                                    ) : (
-                                        <>
-                                            Confirm Order <CheckCircle size={20} />
-                                        </>
-                                    )}
-                                </>
-                            )}
+                            {loading ? <Loader2 className="animate-spin" size={20} /> : <CheckCircle size={20} />}
+                            {loading ? "Placing order…" : "Place demo order"}
                         </button>
-
-                        <div className="flex items-center gap-2 justify-center mt-6 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
-                            <Lock size={12} /> Secure Checkout
-                            <span className="w-1 h-1 bg-slate-700 rounded-full" />
-                            <ShieldCheck size={12} /> SSL Encrypted
-                        </div>
                     </div>
                 </div>
             </div>
@@ -442,4 +227,3 @@ function CheckoutPage() {
 };
 
 export default CheckoutPage;
-

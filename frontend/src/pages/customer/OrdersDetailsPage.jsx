@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import API from '../../api/axios';
 import FullPageLoader from '../../loading/FullPageLoader';
@@ -11,23 +11,22 @@ function OrdersDetailsPage() {
     const [order, setOrder] = useState(null);
     const [loading, setLoading] = useState(true);
 
-    // Fetch order details
-    const fetchOrder = useCallback(async () => {
-        try {
-            const response = await API.get(`/orders/${id}`);
-            setOrder(response.data.order);
-            // eslint-disable-next-line no-unused-vars
-        } catch (error) {
-            toast.error("Error fetching order");
-            navigate('/customer/orders');
-        } finally {
-            setLoading(false);
-        }
-    }, [id, navigate]);
-
     useEffect(() => {
-        fetchOrder();
-    }, [fetchOrder]);
+        const controller = new AbortController();
+        API.get(`/orders/${id}`, { signal: controller.signal })
+            .then(({ data }) => {
+                if (!controller.signal.aborted) setOrder(data.order);
+            })
+            .catch(() => {
+                if (controller.signal.aborted) return;
+                toast.error("Error fetching order");
+                navigate('/customer/orders');
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [id, navigate]);
 
     // Cancel order
     const handleCancelOrder = async () => {
@@ -36,7 +35,7 @@ function OrdersDetailsPage() {
         try {
             await API.put(`/orders/user/${id}/status`);
             toast.success("Order cancelled successfully");
-            fetchOrder(); // Refresh the page to show red tracker
+            setOrder(prev => ({ ...prev, orderStatus: "Cancelled" }));
         } catch (error) {
             toast.error(error.response?.data?.message || "Cancellation failed");
         }
@@ -91,7 +90,7 @@ function OrdersDetailsPage() {
                 </div>
 
                 <div className="text-right">
-                    <p className="text-2xl font-black text-slate-900">₹{order.totalPrice.toFixed(0)}</p>
+                    <p className="text-2xl font-black text-slate-900">₹{order.totalPrice.toFixed(2)}</p>
                     <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{order.orderItems.length} Items</p>
 
                     {/* CANCEL BUTTON */}

@@ -1,4 +1,4 @@
-import React, { useState, useContext, useEffect } from 'react'
+import React, { useState, useContext } from 'react'
 import { AuthContext } from "../../context/AuthContext"
 import { User, Mail, ShieldCheck, Calendar, Save, Edit3, Lock, X, LogOut } from 'lucide-react';
 import API from '../../api/axios';
@@ -10,30 +10,15 @@ function AdminProfile() {
   const [loading, setLoading] = useState(false)
   const { logout } = useContext(AuthContext)
 
-  // local state for form
-  const [formData, setFormData] = useState({
+  const [draft, setFormData] = useState(null);
+  const formData = draft ?? {
     name: user?.name || "",
     email: user?.email || "",
     oldPassword: "",
     newPassword: "",
     confirmNewPassword: "",
-  });
+  };
 
-  useEffect(() => {
-    // Only sync from global user to form if we are NOT in the middle of editing
-    if (user && !isEditing) {
-      setFormData({
-        name: user.name,
-        email: user.email,
-        oldPassword: "",
-        newPassword: "",
-        confirmNewPassword: "",
-      });
-    }
-  }, [user, isEditing]);
-
-
-  // kya kuch change hua hai 
   const hasChanges =
     formData.name !== user?.name ||
     formData.email !== user?.email ||
@@ -61,6 +46,7 @@ function AdminProfile() {
         setUser(res.data.user);
 
         // 2. Close the form
+        setFormData(null);
         setIsEditing(false);
 
         toast.success("Profile updated successfully! 🐾");
@@ -86,7 +72,7 @@ function AdminProfile() {
           <p className="text-slate-500 text-sm font-medium">Manage your personal admin identity</p>
         </div>
         <button
-          onClick={() => setIsEditing(!isEditing)}
+          onClick={() => { setFormData(null); setIsEditing(!isEditing); }}
           className={`flex items-center gap-2 px-6 py-2 rounded-xl font-bold transition-all ${isEditing ? 'bg-slate-100 text-slate-600' : 'bg-brand-primary text-white shadow-lg shadow-orange-100'
             }`}
         >

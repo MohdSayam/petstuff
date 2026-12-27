@@ -90,9 +90,9 @@ const Home = () => {
             <section className="py-20 bg-white">
                 <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-8">
                     {[
-                        { icon: Truck, title: "Free Shipping", desc: "On all orders over $100" },
-                        { icon: ShieldCheck, title: "Secure Payment", desc: "100% secure payment methods" },
-                        { icon: Clock, title: "Fast Delivery", desc: "2-3 business days delivery" }
+                        { icon: Truck, title: "Free Shipping", desc: "On carts of ₹500 or more" },
+                        { icon: ShieldCheck, title: "Demo Checkout", desc: "No card or payment needed" },
+                        { icon: Clock, title: "Order History", desc: "Track each store separately" }
                     ].map((feature, idx) => (
                         <div key={idx} className="flex items-center gap-6 p-6 rounded-4xl border border-slate-50 hover:shadow-xl hover:-translate-y-1 transition-all group">
                             <div className="w-16 h-16 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-400 group-hover:bg-brand-primary group-hover:text-white transition-colors">

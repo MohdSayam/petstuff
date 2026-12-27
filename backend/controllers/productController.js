@@ -380,6 +380,7 @@ const getStoreAnalytics = async (req, res, next) => {
 
     // Sales stats
     const salesData = await Order.aggregate([
+      { $match: { orderStatus: { $ne: "Cancelled" } } },
       { $unwind: "$orderItems" },
       {
         $lookup: {
@@ -389,15 +390,15 @@ const getStoreAnalytics = async (req, res, next) => {
           as: "productDetails",
         },
       },
-      { $unwind: "$productDetails" },
-      { $match: { "productDetails.store": storeId } },
+      { $unwind: { path: "$productDetails", preserveNullAndEmptyArrays: true } },
+      { $match: { $expr: { $eq: [{ $ifNull: ["$store", "$productDetails.store"] }, storeId] } } },
       {
         $group: {
           _id: {
             year: { $year: "$createdAt" },
             month: { $month: "$createdAt" },
           },
-          monthlyRevenue: { $sum: "$orderItems.price" },
+          monthlyRevenue: { $sum: { $multiply: ["$orderItems.price", "$orderItems.quantity"] } },
           orderIds: { $addToSet: "$_id" },
         },
       },

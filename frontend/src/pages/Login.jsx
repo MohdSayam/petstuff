@@ -7,9 +7,8 @@ import toast from 'react-hot-toast'
 
 function Login() {
     const navigate = useNavigate()
-    const { login, user } = useContext(AuthContext);
+    const { login, user, loading: pageLoading } = useContext(AuthContext);
 
-    const [pageLoading, setPageLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
 
     // Prevent duplicate toast
@@ -27,8 +26,6 @@ function Login() {
             } else {
                 navigate('/shop', { replace: true });
             }
-        } else {
-            setPageLoading(false);
         }
     }, [user, navigate]);
 
@@ -63,7 +60,7 @@ function Login() {
         }
     }
 
-    if (pageLoading) return <FullPageLoader />;
+    if (pageLoading || user) return <FullPageLoader />;
 
     return (
         <div className='w-full bg-white rounded-4xl p-8 md:p-10 shadow-xl shadow-slate-200 border border-slate-100 animate-in fade-in zoom-in duration-300'>

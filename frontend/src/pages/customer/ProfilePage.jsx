@@ -1,9 +1,9 @@
-import React, { useContext, useState, useEffect } from 'react';
+import React, { useContext, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { AuthContext } from '../../context/AuthContext';
 import API from '../../api/axios';
-import { 
-    LogOut, Package, User, MapPin, CreditCard, ShoppingBag, 
+import {
+    LogOut, Package, User, MapPin, CreditCard, ShoppingBag,
     Edit3, Save, Lock, ShieldCheck, ChevronRight, LayoutDashboard, Settings
 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -16,29 +16,19 @@ const ProfilePage = () => {
     const [activeTab, setActiveTab] = useState('overview');
     const [loading, setLoading] = useState(false);
 
-    // Form Data State
-    const [formData, setFormData] = useState({
-        name: "",
-        email: "",
+    const [draft, setFormData] = useState(null);
+    const formData = draft ?? {
+        name: user?.name || "",
+        email: user?.email || "",
         oldPassword: "",
         newPassword: "",
         confirmNewPassword: "",
-    });
-
-    useEffect(() => {
-        if (user) {
-            setFormData(prev => ({
-                ...prev,
-                name: user.name,
-                email: user.email,
-            }));
-        }
-    }, [user]);
+    };
 
     const handleLogout = () => {
         logout();
         toast.success("See you soon!");
-        navigate('/'); 
+        navigate('/');
     };
 
     const handleUpdate = async (e) => {
@@ -46,7 +36,7 @@ const ProfilePage = () => {
         setLoading(true);
         try {
             const res = await API.put('/auth/edit', formData);
-            
+
             // If password changed, force logout
             if (formData.newPassword.length > 0) {
                 toast.success("Password updated! Please login again.");
@@ -56,7 +46,7 @@ const ProfilePage = () => {
                 setUser(res.data.user);
                 toast.success("Profile updated successfully!");
                 // Clear password fields
-                setFormData(prev => ({ ...prev, oldPassword: "", newPassword: "", confirmNewPassword: "" }));
+                setFormData(null);
             }
         } catch (error) {
             toast.error(error.response?.data?.message || "Update failed");
@@ -70,7 +60,7 @@ const ProfilePage = () => {
     return (
         <div className="min-h-screen bg-slate-50/50">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 lg:py-12">
-                
+
                 {/* Header */}
                 <div className="mb-8 md:mb-12">
                     <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight italic uppercase">My Account</h1>
@@ -78,10 +68,10 @@ const ProfilePage = () => {
                 </div>
 
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-                    
+
                     {/* --- LEFT SIDEBAR (Navigation) --- */}
                     <div className="lg:col-span-4 xl:col-span-3 space-y-6">
-                        
+
                         {/* Identity Card */}
                         <div className="bg-white border border-slate-100 rounded-4xl p-6 shadow-sm relative overflow-hidden">
                             <div className="relative z-10 flex flex-col items-center text-center">
@@ -101,27 +91,27 @@ const ProfilePage = () => {
                         {/* Navigation Menu */}
                         <div className="bg-white border border-slate-100 rounded-4xl p-4 shadow-sm">
                             <nav className="space-y-2">
-                                <button 
+                                <button
                                     onClick={() => setActiveTab('overview')}
                                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all ${
-                                        activeTab === 'overview' 
-                                        ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/10' 
+                                        activeTab === 'overview'
+                                        ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/10'
                                         : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
                                     }`}
                                 >
                                     <LayoutDashboard size={18} /> Overview
                                 </button>
-                                <button 
+                                <button
                                     onClick={() => setActiveTab('settings')}
                                     className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm transition-all ${
-                                        activeTab === 'settings' 
-                                        ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/10' 
+                                        activeTab === 'settings'
+                                        ? 'bg-slate-900 text-white shadow-lg shadow-slate-900/10'
                                         : 'text-slate-500 hover:bg-slate-50 hover:text-slate-900'
                                     }`}
                                 >
                                     <Settings size={18} /> Account Settings
                                 </button>
-                                <button 
+                                <button
                                     onClick={handleLogout}
                                     className="w-full flex items-center gap-3 px-4 py-3 rounded-xl font-bold text-sm text-red-500 hover:bg-red-50 transition-all"
                                 >
@@ -133,7 +123,7 @@ const ProfilePage = () => {
 
                     {/* --- RIGHT CONTENT AREA --- */}
                     <div className="lg:col-span-8 xl:col-span-9">
-                        
+
                         {/* TAB: OVERVIEW */}
                         {activeTab === 'overview' && (
                             <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500">
@@ -185,7 +175,7 @@ const ProfilePage = () => {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Full Name</label>
-                                            <input 
+                                            <input
                                                 value={formData.name}
                                                 onChange={(e) => setFormData({...formData, name: e.target.value})}
                                                 className="w-full p-4 bg-slate-50 rounded-2xl border-none focus:bg-white focus:ring-2 focus:ring-brand-primary/20 outline-none font-bold text-slate-800 transition-all"
@@ -193,7 +183,7 @@ const ProfilePage = () => {
                                         </div>
                                         <div className="space-y-2">
                                             <label className="text-[10px] font-black uppercase text-slate-400 tracking-widest ml-1">Email</label>
-                                            <input 
+                                            <input
                                                 value={formData.email}
                                                 onChange={(e) => setFormData({...formData, email: e.target.value})}
                                                 className="w-full p-4 bg-slate-50 rounded-2xl border-none focus:bg-white focus:ring-2 focus:ring-brand-primary/20 outline-none font-bold text-slate-800 transition-all"
@@ -209,20 +199,20 @@ const ProfilePage = () => {
                                             <Lock size={14}/> Change Password
                                         </h4>
                                         <div className="p-6 bg-slate-50 rounded-3xl space-y-4 border border-slate-100">
-                                            <input 
+                                            <input
                                                 type="password" placeholder="Current Password"
                                                 value={formData.oldPassword}
                                                 onChange={(e) => setFormData({...formData, oldPassword: e.target.value})}
                                                 className="w-full p-3 bg-white rounded-xl border border-slate-200 outline-none focus:border-brand-primary font-bold text-sm"
                                             />
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <input 
+                                                <input
                                                     type="password" placeholder="New Password"
                                                     value={formData.newPassword}
                                                     onChange={(e) => setFormData({...formData, newPassword: e.target.value})}
                                                     className="w-full p-3 bg-white rounded-xl border border-slate-200 outline-none focus:border-brand-primary font-bold text-sm"
                                                 />
-                                                <input 
+                                                <input
                                                     type="password" placeholder="Confirm New"
                                                     value={formData.confirmNewPassword}
                                                     onChange={(e) => setFormData({...formData, confirmNewPassword: e.target.value})}

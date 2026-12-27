@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import API from "../../api/axios";
 import FullPageLoader from "../../loading/FullPageLoader";
@@ -14,23 +14,22 @@ const OrdersPage = () => {
     const [page, setPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
 
-    const fetchOrders = useCallback(async () => {
-        try {
-            setLoading(true);
-            const response = await API.get(`/orders/me?page=${page}&limit=10`);
-            setOrders(response.data.orders);
-            setTotalPages(response.data.totalPages || 1);
-        } catch (error) {
-            console.error("Failed to fetch orders", error);
-            toast.error(error.response?.data?.message || "Order fetch error");
-        } finally {
-            setLoading(false);
-        }
-    }, [page]);
-
     useEffect(() => {
-        fetchOrders();
-    }, [fetchOrders]);
+        const controller = new AbortController();
+        API.get(`/orders/me?page=${page}&limit=10`, { signal: controller.signal })
+            .then(({ data }) => {
+                if (controller.signal.aborted) return;
+                setOrders(data.orders);
+                setTotalPages(data.totalPages || 1);
+            })
+            .catch(error => {
+                if (!controller.signal.aborted) toast.error(error.response?.data?.message || "Order fetch error");
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [page]);
 
     if (loading) return <FullPageLoader />
 
@@ -121,7 +120,7 @@ const OrdersPage = () => {
                                         }`}>
                                         {order.orderStatus}
                                     </div>
-                                    <span className="text-xl font-black text-slate-900">₹{order.totalPrice.toFixed(0)}</span>
+                                    <span className="text-xl font-black text-slate-900">₹{order.totalPrice.toFixed(2)}</span>
                                 </div>
 
                                 {/* View Details Arrow (Separate Link) */}

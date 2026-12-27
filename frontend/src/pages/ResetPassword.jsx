@@ -33,7 +33,7 @@ const ResetPassword = () => {
         setStatus('loading');
 
         try {
-            const res = await API.put(`/auth/reset-password/${token}`, passwords);
+            await API.put(`/auth/reset-password/${token}`, passwords);
             setStatus('success');
             toast.success("Password reset successful! 🎉");
 

@@ -1,9 +1,17 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import API from '../../api/axios';
 import FullPageLoader from '../../loading/FullPageLoader';
 import { Trash2, ExternalLink, Package, ChevronLeft, ChevronRight } from 'lucide-react';
 import toast from 'react-hot-toast';
+
+const nextStatuses = {
+    Pending: ['Processing', 'Cancelled'],
+    Processing: ['Shipped', 'Cancelled'],
+    Shipped: ['Delivered'],
+    Delivered: [],
+    Cancelled: [],
+}
 
 const AdminOrders = () => {
     const navigate = useNavigate();
@@ -15,43 +23,36 @@ const AdminOrders = () => {
     const [totalPages, setTotalPages] = useState(1);
     const [filterStatus, setFilterStatus] = useState("All");
 
-    // Fetch Orders Function
-    const fetchOrders = useCallback(async () => {
-        setLoading(true);
-        try {
-            // Calls the admin endpoint with pagination and status query
-            const res = await API.get(`/orders/admin/store?page=${page}&limit=10&status=${filterStatus}`);
-
-            setOrders(res.data.orders || []);
-            setTotalPages(res.data.totalPages || 1);
-        } catch (error) {
-            console.error(error);
-            // Only show toast for actual errors, not for "no store" or "no orders"
-            if (error.response?.status === 404) {
-                // User has no store - don't show toast, they'll see the empty state
-            } else {
-                toast.error("Failed to load orders")
-            }
-        } finally {
-            setLoading(false);
-        }
-    }, [page, filterStatus]);
-    // Initial Load & Refetch on changes
     useEffect(() => {
-        fetchOrders();
-    }, [fetchOrders]);
+        const controller = new AbortController();
+        const params = { page, limit: 10, status: filterStatus };
+        API.get('/orders/admin/store', { params, signal: controller.signal })
+            .then(({ data }) => {
+                if (controller.signal.aborted) return;
+                setOrders(data.orders);
+                setTotalPages(data.totalPages);
+            })
+            .catch(error => {
+                if (controller.signal.aborted) return;
+                setOrders([]);
+                setTotalPages(1);
+                if (error.response?.status !== 404) toast.error("Failed to load orders");
+            })
+            .finally(() => {
+                if (!controller.signal.aborted) setLoading(false);
+            });
+        return () => controller.abort();
+    }, [page, filterStatus]);
 
-    // Handle Status Change
     const handleStatusChange = async (orderId, newStatus) => {
         try {
-            // Optimistic UI update
-            setOrders(prev => prev.map(o => o._id === orderId ? { ...o, orderStatus: newStatus } : o));
-            await API.put(`/orders/admin/${orderId}/status`, { status: newStatus });
+            const { data } = await API.put(`/orders/admin/${orderId}/status`, { status: newStatus });
+            setOrders(prev => prev.map(order => order._id === orderId
+                ? { ...order, orderStatus: data.order.orderStatus } : order
+            ).filter(order => filterStatus === 'All' || order.orderStatus === filterStatus));
             toast.success(`Order marked as ${newStatus}`);
-            // eslint-disable-next-line no-unused-vars
-        } catch (error) {
+        } catch {
             toast.error("Update failed");
-            fetchOrders(); // Revert on failure
         }
     };
 
@@ -168,18 +169,16 @@ const AdminOrders = () => {
                                             <p className="font-bold text-slate-800 text-sm">{order.user?.name || "Guest"}</p>
                                             <p className="text-xs text-slate-400 font-mono">#{order._id.slice(-6)}</p>
                                         </td>
-                                        <td className="p-6 font-black text-slate-800">₹{order.totalPrice.toFixed(0)}</td>
+                                        <td className="p-6 font-black text-slate-800">₹{order.totalPrice.toFixed(2)}</td>
                                         <td className="p-6">
                                             <select
                                                 value={order.orderStatus}
                                                 onChange={(e) => handleStatusChange(order._id, e.target.value)}
                                                 className={`py-2 px-3 rounded-xl text-xs font-black uppercase tracking-wide border outline-none cursor-pointer appearance-none ${getStatusColor(order.orderStatus)}`}
                                             >
-                                                <option value="Pending">Pending</option>
-                                                <option value="Processing">Processing</option>
-                                                <option value="Shipped">Shipped</option>
-                                                <option value="Delivered">Delivered</option>
-                                                <option value="Cancelled">Cancelled</option>
+                                                {[order.orderStatus, ...(nextStatuses[order.orderStatus] || [])].map(status =>
+                                                    <option key={status} value={status}>{status}</option>
+                                                )}
                                             </select>
                                         </td>
                                         <td className="p-6 text-right">

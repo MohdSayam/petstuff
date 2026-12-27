@@ -159,7 +159,7 @@ const CartPage = () => {
                                         {/* Price */}
                                         <div className="text-right">
                                             <span className="block text-xs font-bold text-slate-400">Total</span>
-                                            <span className="text-xl font-black text-slate-900">₹{(item.salePrice * item.quantity).toFixed(0)}</span>
+                                            <span className="text-xl font-black text-slate-900">₹{(item.salePrice * item.quantity).toFixed(2)}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -179,7 +179,7 @@ const CartPage = () => {
                                 {selectedItems.map(item => (
                                     <div key={item._id} className="flex justify-between text-xs font-medium text-slate-500">
                                         <span className="truncate max-w-[60%]">{item.quantity}x {item.productName}</span>
-                                        <span>₹{(item.salePrice * item.quantity).toFixed(0)}</span>
+                                        <span>₹{(item.salePrice * item.quantity).toFixed(2)}</span>
                                     </div>
                                 ))}
                             </div>
@@ -192,7 +192,7 @@ const CartPage = () => {
                         <div className="space-y-3 mb-6 pt-4 border-t border-slate-200">
                             <div className="flex justify-between text-sm font-bold text-slate-500">
                                 <span>Subtotal ({selectedItems.length} items)</span>
-                                <span>₹{selectedTotalPrice.toFixed(0)}</span>
+                                <span>₹{selectedTotalPrice.toFixed(2)}</span>
                             </div>
                             <div className="flex justify-between text-sm font-bold text-slate-500">
                                 <span>Shipping</span>
@@ -204,12 +204,12 @@ const CartPage = () => {
                             </div>
                             {selectedTotalPrice > 0 && selectedTotalPrice < 500 && (
                                 <p className="text-xs text-brand-primary font-medium">
-                                    Add ₹{(500 - selectedTotalPrice).toFixed(0)} more for FREE shipping!
+                                    Add ₹{(500 - selectedTotalPrice).toFixed(2)} more for FREE shipping!
                                 </p>
                             )}
                             <div className="pt-3 border-t border-slate-200 flex justify-between items-center">
                                 <span className="text-base font-black text-slate-900">Total</span>
-                                <span className="text-2xl font-black text-brand-primary">₹{finalTotal.toFixed(0)}</span>
+                                <span className="text-2xl font-black text-brand-primary">₹{finalTotal.toFixed(2)}</span>
                             </div>
                         </div>
 

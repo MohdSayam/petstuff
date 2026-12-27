@@ -12,7 +12,7 @@ export const CartProvider = ({ children }) => {
     });
 
     // Track selected items for checkout
-    const [selectedItems, setSelectedItems] = useState([]);
+    const [selectedItems, setSelectedItems] = useState(cartItems);
 
     // Toast debounce ref to prevent duplicate toasts
     const toastRef = useRef(null);
@@ -35,17 +35,13 @@ export const CartProvider = ({ children }) => {
 
     // Selected items totals for checkout
     const selectedTotalItems = selectedItems.reduce((acc, item) => acc + item.quantity, 0);
-    const selectedTotalPrice = selectedItems.reduce((acc, item) => acc + (item.salePrice * item.quantity), 0);
+    const selectedTotalPrice = selectedItems.reduce((sum, item) =>
+        sum + Math.round(item.salePrice * 100) * item.quantity, 0) / 100;
 
     // Sync with localStorage
     useEffect(() => {
         localStorage.setItem("petstuff_cart", JSON.stringify(cartItems));
     }, [cartItems]);
-
-    // Initialize selected items when cart loads
-    useEffect(() => {
-        setSelectedItems(cartItems);
-    }, []);
 
     // Cart actions
     const addToCart = (product, quantity = 1) => {

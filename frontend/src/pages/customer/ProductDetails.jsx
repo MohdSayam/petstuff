@@ -19,6 +19,22 @@ const ProductDetails = () => {
     const [quantity, setQuantity] = useState(1);
 
     useEffect(() => {
+        const fetchSimilarProducts = async (currentProduct) => {
+            try {
+                const res = await API.get('/products', {
+                    params: {
+                        animalType: currentProduct.animalType,
+                        productType: currentProduct.productType,
+                        limit: 5
+                    }
+                });
+                const related = res.data.data.filter(p => p._id !== currentProduct._id).slice(0, 4);
+                setSimilarProducts(related);
+            } catch (error) {
+                console.error("Error fetching similar products", error);
+            }
+        };
+
         const fetchProduct = async () => {
             setLoading(true);
             try {
@@ -35,22 +51,6 @@ const ProductDetails = () => {
         fetchProduct();
         window.scrollTo(0, 0);
     }, [id]);
-
-    const fetchSimilarProducts = async (currentProduct) => {
-        try {
-            const res = await API.get('/products', {
-                params: {
-                    animalType: currentProduct.animalType,
-                    productType: currentProduct.productType,
-                    limit: 5
-                }
-            });
-            const related = res.data.data.filter(p => p._id !== currentProduct._id).slice(0, 4);
-            setSimilarProducts(related);
-        } catch (error) {
-            console.error("Error fetching similar products", error);
-        }
-    };
 
     const handleAddToCart = () => {
         if (!product) return;

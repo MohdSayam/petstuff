@@ -1,0 +1,15 @@
+# Local Quarto previews
+/README.html
+/README_files/
+/.quarto/
+
+# Local environment and generated files
+.env
+.env.*
+!.env.example
+node_modules/
+dist/
+coverage/
+*.log
+*.rdb
+.DS_Store

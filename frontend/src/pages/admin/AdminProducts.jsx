@@ -16,7 +16,6 @@ function AdminProducts() {
             try {
                 const res = await API.get('/store/products')
                 setProducts(res.data.data)
-                // eslint-disable-next-line no-unused-vars
             } catch (error) {
                 // Don't show error for 404 (no store or products yet)
                 if (error.response?.status !== 404) {

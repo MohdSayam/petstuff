@@ -53,13 +53,13 @@ function AdminAnalytics() {
         { name: "Out of Stock", value: inventory.outOfStock, color: '#EF4444' },
     ];
 
-    // sales data line chart we map 12 months even no sale
-    const chartData = monthNames.map((month, index) => {
-        const monthData = sales.monthlyBreakdown.find(m => m.month === index + 1);
-        return {
-            name: month,
-            revenue: monthData ? monthData.revenue : 0
-        }
+    const today = new Date()
+    const chartData = Array.from({ length: 12 }, (_, index) => {
+        const date = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 11 + index, 1))
+        const month = date.getUTCMonth()
+        const dataPoint = sales.monthlyBreakdown.find(row =>
+            row.year === date.getUTCFullYear() && row.month === month + 1)
+        return { name: monthNames[month], revenue: dataPoint?.revenue ?? 0 }
     })
 
     return (

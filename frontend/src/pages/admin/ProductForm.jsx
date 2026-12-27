@@ -22,7 +22,6 @@ const ProductForm = ({ mode = "add" }) => {
     productName: "",
     description: "",
     originalPrice: "",
-    salePrice: "",
     discountPercentage: "",
     stock: "",
     animalType: "Dog",
@@ -43,7 +42,6 @@ const ProductForm = ({ mode = "add" }) => {
             productName: data.productName,
             description: data.description,
             originalPrice: data.originalPrice,
-            salePrice: data.salePrice,
             discountPercentage: data.discountPercentage,
             stock: data.stock,
             animalType: data.animalType,
@@ -60,26 +58,15 @@ const ProductForm = ({ mode = "add" }) => {
     initForm()
   }, [mode, id]);
 
-  // Auto-calculate sale price
-  useEffect(() => {
-    const original = Number(formData.originalPrice)
-    const discount = Number(formData.discountPercentage)
-    if (!isNaN(original) && original > 0) {
-      const reduction = (original * discount) / 100
-      setFormData(prev => ({ ...prev, salePrice: (original - reduction).toFixed(2) }))
-    }
-  }, [formData.originalPrice, formData.discountPercentage]);
+  const salePrice = (Number(formData.originalPrice) *
+    (1 - Number(formData.discountPercentage) / 100)).toFixed(2);
 
-  // Handle input changes
   const handleChange = (e) => {
-    const { name, value } = e.target
-    if (name === "discountPercentage") {
-      if (value === "") { setFormData({ ...formData, discountPercentage: "" }) }
-      const intValue = Math.max(0, Math.min(100, Number(value)))
-      setFormData({ ...formData, discountPercentage: intValue })
-    }
-    setFormData({ ...formData, [name]: value })
-  }
+    const { name, value } = e.target;
+    const field = name === "discountPercentage" && value !== ""
+      ? Math.max(0, Math.min(100, Number(value))) : value;
+    setFormData(prev => ({ ...prev, [name]: field }));
+  };
 
   // Handle file selection
   const handleFileSelect = (e) => {
@@ -128,7 +115,7 @@ const ProductForm = ({ mode = "add" }) => {
       data.append("productName", formData.productName)
       data.append("description", formData.description);
       data.append("originalPrice", formData.originalPrice);
-      data.append("salePrice", formData.salePrice);
+      data.append("salePrice", salePrice);
       data.append("discountPercentage", formData.discountPercentage);
       data.append("stock", formData.stock);
       data.append("animalType", formData.animalType);
@@ -212,7 +199,7 @@ const ProductForm = ({ mode = "add" }) => {
 
             <div className="bg-slate-900 text-white p-4 rounded-2xl flex justify-between items-center">
               <span className="text-xs font-bold text-slate-400 uppercase">Final Price</span>
-              <span className="text-2xl font-black">₹{formData.salePrice || "0.00"}</span>
+              <span className="text-2xl font-black">₹{salePrice || "0.00"}</span>
             </div>
           </div>
         </div>

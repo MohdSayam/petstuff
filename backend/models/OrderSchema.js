@@ -1,6 +1,8 @@
 const mongoose = require("mongoose");
 
 const orderSchema = new mongoose.Schema({
+  // Older orders have no store field. See sellerFilter for the compatibility rule.
+  store: { type: mongoose.Schema.ObjectId, ref: "Store", index: true },
   // Link to the user who placed the order (Many-to-one relationship)
   user: {
     type: mongoose.Schema.ObjectId,

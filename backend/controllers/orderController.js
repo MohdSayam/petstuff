@@ -1,262 +1,117 @@
+const mongoose = require("mongoose");
 const Order = require("../models/OrderSchema");
 const Product = require("../models/ProductSchema");
 const Store = require("../models/StoreSchema");
-const mongoose = require("mongoose");
+const { checkout, CheckoutError } = require("../services/checkout");
 
-// Helper
-const sendError = (res, next, statusCode, message) => {
-  res.status(statusCode);
-  return next(new Error(message));
-};
-
-// 1. CREATE ORDER
-const createOrder = async (req, res, next) => {
-  const session = await mongoose.startSession();
-  session.startTransaction();
+async function createOrder(req, res) {
   try {
-    const { shippingInfo, orderItems, itemsPrice, shippingPrice, totalPrice } = req.body;
-    const userId = req.user.id;
-
-    if (!shippingInfo || !orderItems?.length || itemsPrice === undefined || shippingPrice===undefined || totalPrice === undefined) {
-      throw new Error("All fields are required");
-    }
-
-    for (const item of orderItems) {
-      const updatedProduct = await Product.findOneAndUpdate(
-        { _id: item.product, stock: { $gte: item.quantity } },
-        { $inc: { stock: -item.quantity } },
-        { session, new: true }
-      );
-      if (!updatedProduct) throw new Error(`Insufficient stock for: ${item.name}`);
-    }
-
-    const [order] = await Order.create([{
-        shippingPrice, shippingInfo, orderItems, itemsPrice, totalPrice, user: userId,
-    }], { session });
-
-    await session.commitTransaction();
-    res.status(201).json({ success: true, message: "Order Created Successfully", order });
+    const orders = await checkout(req.user._id, req.body);
+    res.status(201).json({ success: true, orders, order: orders[0] });
   } catch (error) {
-    await session.abortTransaction();
-    return res.status(error.message.includes("stock") ? 400 : 500).json({ success: false, message: error.message });
-  } finally {
-    session.endSession();
+    if (!(error instanceof CheckoutError)) throw error;
+    res.status(error.status).json({ success: false, message: error.message });
   }
-};
+}
 
-// 2. GET SINGLE ORDER
-const getSingleOrder = async (req, res, next) => {
-  try {
-    const order = await Order.findById(req.params.id).populate('orderItems.product', 'images name');
-    if (!order) return sendError(res, next, 404, "Order not found");
+async function getSingleOrder(req, res) {
+  const order = await Order.findOne({ _id: req.params.id, user: req.user._id })
+    .populate("orderItems.product", "images productName");
+  if (!order) return res.status(404).json({ message: "Order not found" });
+  res.json({ success: true, order });
+}
 
-    if (req.user.role !== 'admin' && order.user.toString() !== req.user._id.toString()) {
-      return sendError(res, next, 403, "Not authorized");
-    }
-    res.status(200).json({ success: true, order });
-  } catch (error) {
-    return sendError(res, next, 500, "Server Error");
-  }
-};
+function pagination(query) {
+  const page = Math.max(1, parseInt(query.page, 10) || 1);
+  const limit = Math.min(100, Math.max(1, parseInt(query.limit, 10) || 10));
+  return { page, limit, skip: (page - 1) * limit };
+}
 
-// 3. MY ORDERS (Pagination)
-const myOrders = async (req, res, next) => {
-  const userId = req.user._id;
-  const page = parseInt(req.query.page) || 1;
-  const limit = parseInt(req.query.limit) || 10;
-  const skip = (page - 1) * limit;
+async function myOrders(req, res) {
+  const { page, limit, skip } = pagination(req.query);
+  const filter = { user: req.user._id };
+  const totalOrders = await Order.countDocuments(filter);
+  const orders = await Order.find(filter).sort({ createdAt: -1, _id: -1 })
+    .skip(skip).limit(limit).populate("orderItems.product", "images productName");
+  res.json({ success: true, orders, totalOrders, totalPages: Math.ceil(totalOrders / limit), currentPage: page });
+}
 
-  try {
-    const totalOrders = await Order.countDocuments({ user: userId });
-    const orders = await Order.find({ user: userId })
-      .populate({ path : 'orderItems.product', select: 'images name' })
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit);
+async function sellerFilter(owner) {
+  const store = await Store.findOne({ owner }).select("_id");
+  if (!store) return null;
+  // Old orders lack a store ID. Only expose an old order if every item belongs to this store.
+  const ids = await Product.distinct("_id", { store: store._id });
+  return { $or: [
+    { store: store._id },
+    { store: null, "orderItems.0": { $exists: true },
+      orderItems: { $not: { $elemMatch: { product: { $nin: ids } } } } },
+  ] };
+}
 
-    res.status(200).json({
-      success: true, orders, totalOrders,
-      totalPages: Math.ceil(totalOrders / limit), currentPage: page
-    });
-  } catch (error) {
-    return sendError(res, next, 500, "Server Error");
-  }
-};
+async function getStoreOrders(req, res) {
+  const filter = await sellerFilter(req.user._id);
+  if (!filter) return res.status(404).json({ message: "Store not found" });
+  if (req.query.status && req.query.status !== "All") filter.orderStatus = String(req.query.status);
+  const { page, limit, skip } = pagination(req.query);
+  const [summary] = await Order.aggregate([
+    { $match: filter },
+    { $group: { _id: null, count: { $sum: 1 }, amount: { $sum: "$totalPrice" } } },
+  ]);
+  const totalOrdersCount = summary?.count || 0;
+  const orders = await Order.find(filter).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit)
+    .populate("user", "name email").populate("orderItems.product", "images productName");
+  res.json({ success: true, totalOrdersCount, currentPage: page,
+    totalPages: Math.ceil(totalOrdersCount / limit), totalAmount: summary?.amount || 0, orders });
+}
 
-// 4. ADMIN: GET ALL ORDERS
-const getAllOrders = async (req, res, next) => {
-  try {
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
-    const status = req.query.status;
-
-    let query = {};
-    if (status && status !== 'All') query.orderStatus = status;
-
-    const totalOrdersCount = await Order.countDocuments(query);
-    const orders = await Order.find(query)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate("user", "name email")
-      .populate({ path: 'orderItems.product', select: 'images name' });
-
-    res.status(200).json({
-      success: true, orders, totalOrdersCount,
-      totalPages: Math.ceil(totalOrdersCount / limit), currentPage: page
-    });
-  } catch (error) {
-    return sendError(res, next, 500, "Server Error");
-  }
-};
-
-// 5. GET STORE ORDERS (Secure, Paginated, Filtered)
-const getStoreOrders = async (req, res, next) => {
-  try {
-    const ownerId = req.user._id;
-    const page = parseInt(req.query.page) || 1;
-    const limit = parseInt(req.query.limit) || 10;
-    const skip = (page - 1) * limit;
-    const status = req.query.status;
-
-    // A. Find the Store belonging to this Admin
-    const store = await Store.findOne({ owner: ownerId });
-    if (!store) return sendError(res, next, 404, "You do not have a store created yet.");
-
-    // B. Find all Products belonging to this Store
-    // We only want orders that contain THESE products
-    const storeProducts = await Product.find({ store: store._id }).select('_id');
-    const storeProductIds = storeProducts.map(p => p._id);
-
-    // C. Build the Order Query
-    // Logic: Find orders where 'orderItems.product' is IN our list of store products
-    let query = {
-      'orderItems.product': { $in: storeProductIds }
-    };
-
-    if (status && status !== 'All') {
-      query.orderStatus = status;
-    }
-
-    // D. Count & Fetch
-    const totalOrdersCount = await Order.countDocuments(query);
-    
-    const orders = await Order.find(query)
-      .sort({ createdAt: -1 })
-      .skip(skip)
-      .limit(limit)
-      .populate("user", "name email")
-      .populate({ path: 'orderItems.product', select: 'images name' });
-
-    // Calculate Revenue only for THIS store's orders
-    // (Note: In a real complex marketplace, you'd calculate revenue only for your specific line items, 
-    // but for now, we sum the order totals visible to you)
-    const allMatchingOrders = await Order.find(query).select('totalPrice');
-    const totalAmount = allMatchingOrders.reduce((acc, curr) => acc + curr.totalPrice, 0);
-
-    res.status(200).json({
-      success: true,
-      totalOrdersCount,
-      totalPages: Math.ceil(totalOrdersCount / limit),
-      currentPage: page,
-      totalAmount,
-      orders,
-    });
-
-  } catch (error) {
-    console.error("Get Store Orders Error:", error);
-    return sendError(res, next, 500, "Server Error");
-  }
-};
-
-// 6. SECURE UPDATE STATUS
-const updateOrderStatus = async (req, res, next) => {
-  try {
-    const orderId = req.params.id;
-    const ownerId = req.user._id;
-
-    // A. Find the Store
-    const store = await Store.findOne({ owner: ownerId });
-    if (!store) return sendError(res, next, 403, "Unauthorized Action");
-
-    // B. Find the Order
-    const order = await Order.findById(orderId).populate('orderItems.product');
-    if (!order) return sendError(res, next, 404, "Order not found");
-
-    // C. SECURITY CHECK: Does this order contain MY products?
-    // If the order has no products belonging to my store, I cannot touch it.
-    const hasMyProduct = order.orderItems.some(item => 
-      item.product && item.product.store.toString() === store._id.toString()
+async function cancelOrder(filter, res) {
+  const order = await mongoose.connection.transaction(async session => {
+    // The status condition makes repeated cancellations safe.
+    const cancelled = await Order.findOneAndUpdate(
+      { ...filter, orderStatus: { $in: ["Pending", "Processing"] } },
+      { $set: { orderStatus: "Cancelled" } }, { new: true, session }
     );
-
-    if (!hasMyProduct) {
-      return sendError(res, next, 403, "You cannot manage orders that do not belong to your store.");
+    if (!cancelled) return null;
+    for (const item of cancelled.orderItems) {
+      await Product.updateOne({ _id: item.product }, { $inc: { stock: item.quantity } }, { session });
     }
+    return cancelled;
+  });
+  if (!order) return res.status(409).json({ message: "This order cannot be cancelled." });
+  res.json({ success: true, message: "Order cancelled", order });
+}
 
-    // D. Proceed with Update
-    order.orderStatus = req.body.status;
-    if (req.body.status === "Delivered") order.deliveredAt = Date.now();
-    
-    await order.save();
-    res.status(200).json({ success: true, message: `Status updated to ${req.body.status}` });
+function cancelMyOrder(req, res) {
+  return cancelOrder({ _id: req.params.id, user: req.user._id }, res);
+}
 
-  } catch (error) {
-    return sendError(res, next, 500, "Update failed");
+async function updateOrderStatus(req, res) {
+  const filter = await sellerFilter(req.user._id);
+  if (!filter) return res.status(404).json({ message: "Store not found" });
+  filter._id = req.params.id;
+  const status = req.body?.status;
+  if (status === "Cancelled") return cancelOrder(filter, res);
+  const transitions = { Processing: ["Pending"], Shipped: ["Processing"], Delivered: ["Shipped"] };
+  if (typeof status !== "string" || !Object.hasOwn(transitions, status)) {
+    return res.status(400).json({ message: "Unknown status" });
   }
-};
+  filter.orderStatus = { $in: transitions[status] };
+  const update = { orderStatus: status };
+  if (status === "Delivered") update.deliveredAt = new Date();
+  const order = await Order.findOneAndUpdate(filter, { $set: update }, { new: true });
+  if (!order) return res.status(409).json({ message: "This order cannot move to that status." });
+  res.json({ success: true, order });
+}
 
-// 7. SECURE DELETE ORDER
-const deleteOrder = async (req, res, next) => {
-  try {
-    const orderId = req.params.id;
-    const ownerId = req.user._id;
+async function deleteOrder(req, res) {
+  const filter = await sellerFilter(req.user._id);
+  if (!filter) return res.status(404).json({ message: "Store not found" });
+  const order = await Order.findOneAndDelete({
+    ...filter, _id: req.params.id, orderStatus: { $in: ["Delivered", "Cancelled"] }
+  });
+  if (!order) return res.status(404).json({ message: "No completed order found" });
+  res.json({ success: true, message: "Order deleted" });
+}
 
-    const store = await Store.findOne({ owner: ownerId });
-    const order = await Order.findById(orderId).populate('orderItems.product');
-
-    if (!order) return sendError(res, next, 404, "Order not found");
-
-    // SECURITY CHECK
-    const hasMyProduct = order.orderItems.some(item => 
-      item.product && item.product.store.toString() === store._id.toString()
-    );
-
-    if (!hasMyProduct) {
-      return sendError(res, next, 403, "You cannot delete orders that do not belong to your store.");
-    }
-
-    await Order.findByIdAndDelete(orderId);
-    res.status(200).json({ success: true, message: "Order deleted" });
-
-  } catch (error) {
-    return sendError(res, next, 500, "Delete failed");
-  }
-};
-// 8. CANCEL ORDER (User)
-const cancelMyOrder = async (req, res, next) => {
-  try {
-    const order = await Order.findOne({ _id: req.params.id, user: req.user._id });
-    if (!order) return sendError(res, next, 404, "Order not found");
-
-    if (['Shipped', 'Delivered'].includes(order.orderStatus)) {
-      return sendError(res, next, 400, "Cannot cancel shipped orders");
-    }
-    order.orderStatus = "Cancelled";
-    await order.save();
-    res.status(200).json({ success: true, message: "Order Cancelled", order });
-  } catch (error) {
-    return sendError(res, next, 500, "Cancel failed");
-  }
-};
-
-module.exports = {
-  createOrder,
-  getSingleOrder,
-  myOrders,
-  getAllOrders,
-  getStoreOrders, 
-  updateOrderStatus,
-  deleteOrder,
-  cancelMyOrder
-};
+module.exports = { createOrder, getSingleOrder, myOrders, getStoreOrders,
+  updateOrderStatus, deleteOrder, cancelMyOrder };

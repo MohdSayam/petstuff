@@ -7,22 +7,19 @@ import { Mail, ArrowLeft, Loader2, CheckCircle } from 'lucide-react';
 const ForgotPassword = () => {
     const [email, setEmail] = useState('');
     const [status, setStatus] = useState('idle'); // idle, loading, success
-    const [message, setMessage] = useState('');
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         setStatus('loading');
 
         try {
-            const res = await API.post('/auth/forgot-password', { email });
+            await API.post('/auth/forgot-password', { email });
             setStatus('success');
-            setMessage(res.data.message);
             toast.success("Reset link sent! 📧");
         } catch (error) {
             setStatus('idle');
             const errorMsg = error.response?.data?.message || "Something went wrong. Please try again.";
             toast.error(errorMsg);
-            setMessage(errorMsg);
         }
     };
 

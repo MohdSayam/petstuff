@@ -8,9 +8,8 @@ import { User, ShieldCheck, CheckCircle } from 'lucide-react'; // Import Icons
 
 function Register() {
     const navigate = useNavigate()
-    const { user } = useContext(AuthContext);
+    const { user, loading: pageLoading } = useContext(AuthContext);
     const [loading, setLoading] = useState(false)
-    const [pageLoading, setPageLoading] = useState(true);
 
     const [formData, setFormData] = useState({
         name: "",
@@ -26,8 +25,6 @@ function Register() {
             const target = user.role === 'admin' ? '/admin' : '/customer/profile';
             navigate(target, { replace: true });
             toast.success("You are already logged in!");
-        } else {
-            setPageLoading(false);
         }
     }, [user, navigate]);
 
@@ -57,7 +54,7 @@ function Register() {
         }
     }
 
-    if (pageLoading) return <FullPageLoader />;
+    if (pageLoading || user) return <FullPageLoader />;
 
     return (
         <div className='w-full bg-white rounded-4xl p-8 md:p-10 shadow-xl shadow-slate-200 border border-slate-100 animate-in fade-in zoom-in duration-300'>
